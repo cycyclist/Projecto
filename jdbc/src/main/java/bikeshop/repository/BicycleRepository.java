@@ -1,6 +1,7 @@
 package bikeshop.repository;
 
 import bikeshop.model.Bicycle;
+import bikeshop.cache.BicycleCache;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -19,10 +20,12 @@ import java.util.Optional;
 public class BicycleRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    private final BicycleCache bicycleCache;
 
     @Autowired
-    public BicycleRepository(JdbcTemplate jdbcTemplate) {
+    public BicycleRepository(JdbcTemplate jdbcTemplate, BicycleCache bicycleCache) {
         this.jdbcTemplate = jdbcTemplate;
+        this.bicycleCache = bicycleCache;
     }
 
     private final RowMapper<Bicycle> rowMapper = (rs, rowNum) -> {
@@ -43,13 +46,15 @@ public class BicycleRepository {
         return bicycle;
     };
 
-    // CREATE
     public Bicycle save(Bicycle bicycle) {
+        Bicycle saved;
         if (bicycle.getId() == null) {
-            return insert(bicycle);
+            saved = insert(bicycle);
         } else {
-            return update(bicycle);
+            saved = update(bicycle);
         }
+        bicycleCache.clear();
+        return saved;
     }
 
     private Bicycle insert(Bicycle bicycle) {
@@ -88,17 +93,30 @@ public class BicycleRepository {
 
         return bicycle;
     }
-
-    // READ
     public List<Bicycle> findAll() {
         String sql = "SELECT * FROM bicycles ORDER BY id";
         return jdbcTemplate.query(sql, rowMapper);
     }
 
     public Optional<Bicycle> findById(Integer id) {
+        Bicycle cached = bicycleCache.get(id.longValue());
+        if (cached != null) {
+            System.out.println("КЕШ: Найден велосипед ID=" + id);
+            return Optional.of(cached);
+        }
+
+        System.out.println("БД: Загружаю велосипед ID=" + id + " из базы");
         String sql = "SELECT * FROM bicycles WHERE id = ?";
         List<Bicycle> bicycles = jdbcTemplate.query(sql, rowMapper, id);
-        return bicycles.stream().findFirst();
+
+        Optional<Bicycle> result = bicycles.stream().findFirst();
+
+        result.ifPresent(bike -> {
+            bicycleCache.put(bike.getId().longValue(), bike);
+            System.out.println("КЕШ: Сохранен велосипед ID=" + id);
+        });
+
+        return result;
     }
 
     public List<Bicycle> findByManufacturer(String manufacturer) {
@@ -116,31 +134,59 @@ public class BicycleRepository {
         return jdbcTemplate.query(sql, rowMapper);
     }
 
-    // UPDATE
+
     public int updateStockStatus(Integer id, Boolean inStock) {
         String sql = "UPDATE bicycles SET in_stock = ? WHERE id = ?";
-        return jdbcTemplate.update(sql, inStock, id);
+        int result = jdbcTemplate.update(sql, inStock, id);
+
+        bicycleCache.remove(id.longValue());
+        System.out.println("КЕШ: Удален велосипед ID=" + id);
+
+        return result;
     }
 
     public int updatePrice(Integer id, BigDecimal price) {
         String sql = "UPDATE bicycles SET price = ? WHERE id = ?";
-        return jdbcTemplate.update(sql, price, id);
+        int result = jdbcTemplate.update(sql, price, id);
+
+
+        bicycleCache.remove(id.longValue());
+        System.out.println("КЕШ: Удален велосипед ID=" + id);
+
+        return result;
     }
 
-    // DELETE
     public int deleteById(Integer id) {
         String sql = "DELETE FROM bicycles WHERE id = ?";
-        return jdbcTemplate.update(sql, id);
+        int result = jdbcTemplate.update(sql, id);
+
+        bicycleCache.remove(id.longValue());
+        System.out.println("КЕШ: Удален велосипед ID=" + id);
+
+        return result;
     }
 
     public int deleteAll() {
         String sql = "DELETE FROM bicycles";
-        return jdbcTemplate.update(sql);
+        int result = jdbcTemplate.update(sql);
+
+        bicycleCache.clear();
+        System.out.println("КЕШ: Полностью очищен");
+
+        return result;
     }
 
-    // COUNT
     public int count() {
         String sql = "SELECT COUNT(*) FROM bicycles";
         return jdbcTemplate.queryForObject(sql, Integer.class);
+    }
+
+    public void preloadCache() {
+        System.out.println("Загружаю все велосипеды в кеш...");
+        List<Bicycle> allBicycles = findAll();
+        allBicycles.forEach(bike ->
+                bicycleCache.put(bike.getId().longValue(), bike)
+        );
+        System.out.println("В кеш загружено " + allBicycles.size() + " велосипедов");
     }
 }

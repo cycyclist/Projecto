@@ -1,0 +1,5 @@
+bikeshop\repository\BicycleRepository.class
+bikeshop\BikeShopApp.class
+bikeshop\service\BicycleService.class
+bikeshop\controller\BicycleController.class
+bikeshop\model\Bicycle.class
