@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourcePerFileMappings">
+    <file url="file://$APPLICATION_CONFIG_DIR$/consoles/db/9ea86145-ba42-4d43-a951-406b6927ae24/console.sql" value="9ea86145-ba42-4d43-a951-406b6927ae24" />
+    <file url="file://$PROJECT_DIR$/jdbc/docker/sql/init.sql" value="9ea86145-ba42-4d43-a951-406b6927ae24" />
+  </component>
+</project>
